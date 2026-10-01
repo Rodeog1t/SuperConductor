@@ -20,6 +20,13 @@ export interface Project {
 
 export interface Settings {
 	enableInternalBridge: boolean
+	/** Settings for the API used by Bitfocus Companion. The API is disabled if not set. */
+	companionApi?: CompanionApiSettings
+}
+export interface CompanionApiSettings {
+	enabled: boolean
+	/** The port the API listens on */
+	port: number
 }
 
 export interface AnalogInputSettings {

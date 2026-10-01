@@ -80,6 +80,14 @@ SuperConductor currently has a limited, internal, and unstable HTTP API. We plan
 
 Please be aware that, because this is an internal API, it may change at any time without notice.
 
+## Bitfocus Companion
+
+SuperConductor can be controlled from [Bitfocus Companion](https://bitfocus.io/companion), using the SuperConductor module for Companion. Enable the Companion API on the _Bridges_ page (it is off by default) and point the module at the port displayed there (5505 by default).
+
+The buttons are defined in Companion: the module provides actions (play, stop, pause, next, previous), feedbacks (is playing, is paused, is about to end), variables (names, statuses and timers) and presets for the Groups and Parts. The Stream Deck stays under the control of Companion, so it should not be enabled as a peripheral in SuperConductor at the same time.
+
+The Companion API is a WebSocket server exchanging JSON messages, it is described in [protocol.ts](/apps/app/src/lib/companion/protocol.ts). Please be aware that it has no authentication, so anyone who can reach the port can control the playout while it is enabled.
+
 ### Supported Devices
 
 _SuperConductor is powered by the [TSR library](https://github.com/nrkno/sofie-timeline-state-resolver) used in the [Sofie Automation system](https://www.sofieautomation.com/), so it can play anything that TSR can play._

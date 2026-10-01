@@ -1,6 +1,7 @@
 import React, { useCallback, useContext, useMemo, useState } from 'react'
-import { INTERNAL_BRIDGE_ID } from '../../../../../models/project/Bridge'
-import { Project } from '../../../../../models/project/Project'
+import { COMPANION_BRIDGE_ID, INTERNAL_BRIDGE_ID } from '../../../../../models/project/Bridge'
+import { CompanionApiSettings, Project } from '../../../../../models/project/Project'
+import { COMPANION_API_DEFAULT_PORT } from '../../../../../lib/companion/protocol'
 import { ErrorHandlerContext } from '../../../../contexts/ErrorHandler'
 import { IPCServerContext } from '../../../../contexts/IPCServer'
 import { store } from '../../../../mobx/store'
@@ -12,6 +13,7 @@ import { BridgeItemHeader } from '../bridgeItem/BridgeItemHeader'
 import { BridgeItemContent } from '../bridgeItem/BridgeItemContent'
 import { ProjectPageLayout } from '../projectPageLayout/ProjectPageLayout'
 import { NewBridgeDialog } from './NewBridgeDialog'
+import { IntInput } from '../../../inputs/IntInput'
 
 import Toggle from 'react-toggle'
 import 'react-toggle/style.css'
@@ -44,6 +46,21 @@ export const BridgesPage: React.FC<{ project: Project }> = observer(function Bri
 		project.settings.enableInternalBridge = !project.settings.enableInternalBridge
 		ipcServer.updateProject({ id: project.id, project }).catch(handleError)
 	}, [handleError, ipcServer, project])
+
+	const companionApiEnabled = project.settings.companionApi?.enabled ?? false
+	const companionApiPort = project.settings.companionApi?.port ?? COMPANION_API_DEFAULT_PORT
+	const updateCompanionApi = useCallback(
+		(update: Partial<CompanionApiSettings>) => {
+			project.settings.companionApi = {
+				enabled: companionApiEnabled,
+				port: companionApiPort,
+				...update,
+			}
+			ipcServer.updateProject({ id: project.id, project }).catch(handleError)
+		},
+		[companionApiEnabled, companionApiPort, handleError, ipcServer, project]
+	)
+	const companionApiIsListening = bridgeStatuses[COMPANION_BRIDGE_ID]?.connected ?? false
 
 	const thereIsOnlyOneBridge = (internalBridge ? 1 : 0) + incomingBridges.length + outgoingBridges.length === 1
 
@@ -91,6 +108,38 @@ export const BridgesPage: React.FC<{ project: Project }> = observer(function Bri
 					/>
 				) : (
 					<div className="central">Internal bridge is off.</div>
+				)}
+			</RoundedSection>
+
+			<RoundedSection
+				title="Companion"
+				help="Allows Bitfocus Companion to control SuperConductor, using the SuperConductor module for Companion. The buttons are defined in Companion, using the actions, feedbacks, variables and presets of the module. Note: Anyone on the network can control the playout while this is on."
+				controls={
+					<div className="sc-switch">
+						<Toggle
+							checked={companionApiEnabled}
+							onChange={() => updateCompanionApi({ enabled: !companionApiEnabled })}
+						/>
+					</div>
+				}
+			>
+				{companionApiEnabled ? (
+					<div className="central">
+						<IntInput
+							label="Port"
+							currentValue={companionApiPort}
+							onChange={(port) => updateCompanionApi({ port })}
+							allowUndefined={false}
+							caps={[1, 65535]}
+						/>
+						<div>
+							{companionApiIsListening
+								? `Listening on port ${companionApiPort}.`
+								: `Not listening, is port ${companionApiPort} used by something else?`}
+						</div>
+					</div>
+				) : (
+					<div className="central">The Companion API is off.</div>
 				)}
 			</RoundedSection>
 

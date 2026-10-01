@@ -29,6 +29,7 @@ import { assertNever, describeMemoryUsage } from '@shared/lib'
 import { TelemetryHandler } from './telemetry'
 import { USER_AGREEMENT_VERSION } from '../lib/userAgreement'
 import { HTTPAPI } from './HTTPAPI'
+import { CompanionAPI } from './CompanionAPI'
 import { ActiveAnalog } from '../models/rundown/Analog'
 import { AnalogHandler } from './analogHandler'
 import { AnalogInput } from '../models/project/AnalogInput'
@@ -43,6 +44,7 @@ export class SuperConductor {
 	ipcServer: IPCServer
 	clients: { ipcClient: IPCClient; window: BrowserWindow }[] = []
 	httpAPI?: HTTPAPI
+	companionAPI: CompanionAPI
 
 	session: SessionHandler
 	storage: StorageHandler
@@ -256,6 +258,8 @@ export class SuperConductor {
 
 		this.analogHandler = new AnalogHandler(this.storage, this.bridgeHandler)
 		this.analogHandler.on('error', (e) => this.log.error(e))
+
+		this.companionAPI = new CompanionAPI(this.log, CURRENT_VERSION, this.storage, this.session, this.ipcServer)
 
 		if (this.disableInternalHttpApi) {
 			this.log.info(`Internal HTTP API disabled`)
@@ -556,6 +560,7 @@ export class SuperConductor {
 	 * Shut down everything
 	 */
 	terminate(): void {
+		this.companionAPI.terminate()
 		this.storage.terminate()
 		this.triggerHandleAutoFill.clear()
 		if (this.logMemoryUsageInterval) {

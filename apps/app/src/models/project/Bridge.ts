@@ -54,3 +54,9 @@ export interface BridgePeripheralSettings {
 }
 
 export const INTERNAL_BRIDGE_ID = '__INTERNAL__'
+/**
+ * Id under which the status of the Companion API is reported.
+ * It is not a real bridge (it has no devices or peripherals),
+ * it only exists so that the GUI can tell whether the API is listening.
+ */
+export const COMPANION_BRIDGE_ID = '__COMPANION__'
