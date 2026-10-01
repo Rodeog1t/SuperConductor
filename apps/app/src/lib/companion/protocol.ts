@@ -12,7 +12,7 @@
  *
  *****************************************************************************/
 
-export const COMPANION_API_PROTOCOL_VERSION = 2
+export const COMPANION_API_PROTOCOL_VERSION = 3
 export const COMPANION_API_DEFAULT_PORT = 5505
 
 // ---------------------------------- State ----------------------------------
@@ -37,6 +37,8 @@ export interface CompanionGroup {
 	locked: boolean
 	/** True when the group is played out using a schedule */
 	scheduled: boolean
+	/** True when the schedule of the group is enabled (it only has an effect when the group is scheduled) */
+	scheduleActive: boolean
 
 	parts: CompanionPart[]
 	playout: CompanionGroupPlayout
@@ -115,7 +117,16 @@ export interface CompanionMsgPing {
 	t: number
 }
 export type CompanionPartCommand = 'playPart' | 'stopPart' | 'pausePart' | 'playStopPart'
-export type CompanionGroupCommand = 'playGroup' | 'stopGroup' | 'pauseGroup' | 'playStopGroup' | 'playNext' | 'playPrev'
+export type CompanionGroupCommand =
+	| 'playGroup'
+	| 'stopGroup'
+	| 'pauseGroup'
+	| 'playStopGroup'
+	| 'playNext'
+	| 'playPrev'
+	| 'enableSchedule'
+	| 'disableSchedule'
+	| 'toggleSchedule'
 export interface CompanionMsgCommand {
 	type: 'command'
 	/** Is echoed back in the reply */

@@ -1,5 +1,7 @@
 import EventEmitter from 'events'
 import WebSocket from 'ws'
+import { PartialDeep } from 'type-fest'
+import deepExtend from 'deep-extend'
 import { LoggerLike } from '@shared/api'
 import { CompanionAPI } from '../CompanionAPI'
 import { SessionHandler } from '../sessionHandler'
@@ -10,6 +12,7 @@ import { findGroup, findPartInGroup, updateGroupPlayingParts } from '../../lib/u
 import { COMPANION_API_PROTOCOL_VERSION, CompanionServerMessage } from '../../lib/companion/protocol'
 import { COMPANION_BRIDGE_ID } from '../../models/project/Bridge'
 import { Project } from '../../models/project/Project'
+import { Group, PlayoutMode } from '../../models/rundown/Group'
 import { Rundown } from '../../models/rundown/Rundown'
 
 const PORT = 20000 + Math.floor(Math.random() * 20000)
@@ -147,6 +150,60 @@ describe('CompanionAPI', () => {
 			error: expect.stringMatching(/Unknown/),
 		})
 	})
+	test('Enable and disable the schedule of a group', async () => {
+		setup(true)
+		await sleep(50)
+		const client = await connect()
+		client.send({ type: 'hello', protocolVersion: COMPANION_API_PROTOCOL_VERSION })
+		expect((await client.waitFor('state')).state.rundowns[0].groups[0]).toMatchObject({
+			scheduled: false,
+			scheduleActive: false,
+		})
+		const group = { rundownId: 'rundown0', groupId: 'group0' }
+		const storedGroup = storage.rundowns[0].groups[0]
+
+		// Only groups in the Schedule playout mode have a schedule to enable:
+		client.send({ type: 'command', id: 1, command: 'enableSchedule', ...group })
+		expect(await client.waitFor('reply')).toMatchObject({
+			id: 1,
+			ok: false,
+			error: expect.stringMatching(/Schedule playout mode/),
+		})
+		expect(storedGroup.schedule.activate).toBeFalsy()
+
+		storedGroup.playoutMode = PlayoutMode.SCHEDULE
+		storage.emit('rundown')
+		expect((await client.waitFor('state')).state.rundowns[0].groups[0]).toMatchObject({
+			scheduled: true,
+			scheduleActive: false,
+		})
+
+		client.send({ type: 'command', id: 2, command: 'enableSchedule', ...group })
+		expect(await client.waitFor('reply')).toStrictEqual({ type: 'reply', id: 2, ok: true })
+		expect((await client.waitFor('state')).state.rundowns[0].groups[0].scheduleActive).toBe(true)
+
+		client.send({ type: 'command', id: 3, command: 'toggleSchedule', ...group })
+		expect(await client.waitFor('reply')).toMatchObject({ id: 3, ok: true })
+		expect((await client.waitFor('state')).state.rundowns[0].groups[0].scheduleActive).toBe(false)
+
+		client.send({ type: 'command', id: 4, command: 'toggleSchedule', ...group })
+		expect(await client.waitFor('reply')).toMatchObject({ id: 4, ok: true })
+		expect((await client.waitFor('state')).state.rundowns[0].groups[0].scheduleActive).toBe(true)
+
+		client.send({ type: 'command', id: 5, command: 'disableSchedule', ...group })
+		expect(await client.waitFor('reply')).toMatchObject({ id: 5, ok: true })
+		expect((await client.waitFor('state')).state.rundowns[0].groups[0].scheduleActive).toBe(false)
+
+		// A locked group is left alone:
+		storedGroup.locked = true
+		client.send({ type: 'command', id: 6, command: 'enableSchedule', ...group })
+		expect(await client.waitFor('reply')).toMatchObject({
+			id: 6,
+			ok: false,
+			error: expect.stringMatching(/locked/),
+		})
+		expect(storedGroup.schedule.activate).toBe(false)
+	})
 	test('Reports whether it is listening, and removes the virtual bridge of earlier versions', async () => {
 		storage = new MockStorage()
 		storage.project.settings.companionApi = { enabled: true, port: PORT }
@@ -259,6 +316,12 @@ class MockPlayout {
 	}
 	async playNext() {
 		this.calls.push('playNext')
+	}
+	async updateGroup(arg: { rundownId: string; groupId: string; group: PartialDeep<Group> }) {
+		this.calls.push('updateGroup')
+		const { group } = this.getGroup(arg)
+		deepExtend(group, arg.group)
+		this.storage.emit('rundown')
 	}
 }
 class TestClient {

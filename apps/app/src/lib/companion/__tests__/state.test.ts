@@ -24,6 +24,7 @@ describe('getCompanionState', () => {
 			disabled: false,
 			locked: false,
 			scheduled: false,
+			scheduleActive: false,
 		})
 		expect(group.parts).toStrictEqual([
 			{

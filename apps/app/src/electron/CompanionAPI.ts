@@ -3,6 +3,7 @@ import { LoggerLike } from '@shared/api'
 import { stringifyError } from '@shared/lib'
 import { COMPANION_BRIDGE_ID } from '../models/project/Bridge'
 import { Project } from '../models/project/Project'
+import { PlayoutMode } from '../models/rundown/Group'
 import { getGroupPlayData } from '../lib/playout/groupPlayData'
 import { getCompanionState } from '../lib/companion/state'
 import {
@@ -38,6 +39,7 @@ type CompanionAPIPlayout = Pick<
 	| 'pauseGroup'
 	| 'playNext'
 	| 'playPrev'
+	| 'updateGroup'
 >
 
 interface Client {
@@ -316,6 +318,12 @@ export class CompanionAPI {
 				if (playData.anyPartIsPlaying && !playData.allPartsArePaused) return this.playout.stopGroup(group)
 				else return this.playout.playGroup(group)
 			}
+			case 'enableSchedule':
+				return this.setScheduleActive(group, true)
+			case 'disableSchedule':
+				return this.setScheduleActive(group, false)
+			case 'toggleSchedule':
+				return this.setScheduleActive(group, !this.playout.getGroup(group).group.schedule.activate)
 		}
 
 		if (typeof partId !== 'string') throw new Error(`partId is required for the command "${msg.command}"`)
@@ -338,6 +346,17 @@ export class CompanionAPI {
 			default:
 				throw new Error(`Unknown command "${msg.command}"`)
 		}
+	}
+	/** Enables or disables the schedule of a group, like the "Schedule active" toggle in the GUI does */
+	private async setScheduleActive(arg: { rundownId: string; groupId: string }, activate: boolean): Promise<void> {
+		const { group } = this.playout.getGroup(arg)
+		if (group.playoutMode !== PlayoutMode.SCHEDULE) {
+			throw new Error(`The group "${group.name}" is not in the Schedule playout mode`)
+		}
+		// updateGroup() silently ignores locked groups:
+		if (group.locked) throw new Error(`The group "${group.name}" is locked`)
+
+		await this.playout.updateGroup({ ...arg, group: { schedule: { activate } } })
 	}
 
 	/** Send the state to the clients soon (if it has changed) */

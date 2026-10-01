@@ -29,6 +29,7 @@ function getCompanionGroup(group: Group, now: number): CompanionGroup {
 		disabled: !!group.disabled,
 		locked: !!group.locked,
 		scheduled: group.playoutMode === PlayoutMode.SCHEDULE,
+		scheduleActive: !!group.schedule.activate,
 
 		parts: group.parts.map((part) => ({
 			id: part.id,
