@@ -20,7 +20,7 @@ Notes:
 export class WebsocketServer extends EventEmitter {
 	private wss: WebSocket.Server
 
-	private connections: WebsocketConnection[] = []
+	private connections = new Set<WebsocketConnection>()
 	private isClosed = false
 
 	constructor(
@@ -61,11 +61,10 @@ export class WebsocketServer extends EventEmitter {
 		return bridge
 	}
 	private addConnection(connection: WebsocketConnection) {
-		this.connections.push(connection)
+		this.connections.add(connection)
 		connection.on('close', () => {
 			// Remove the connection, so that it can be garbage collected:
-			const index = this.connections.indexOf(connection)
-			if (index >= 0) this.connections.splice(index, 1)
+			this.connections.delete(connection)
 		})
 	}
 	close(): void {
@@ -75,7 +74,7 @@ export class WebsocketServer extends EventEmitter {
 	private _onServerClose() {
 		// Close the connections:
 		const connections = this.connections
-		this.connections = []
+		this.connections = new Set()
 		connections.forEach((client) => {
 			client.terminate()
 		})

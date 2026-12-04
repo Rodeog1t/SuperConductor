@@ -43,7 +43,7 @@ export class BridgeHandler {
 		}
 	} = {}
 	private internalBridge: LocalBridgeConnection | null = null
-	private connectedBridges: Array<AnyBridgeConnection> = []
+	private connectedBridges = new Set<AnyBridgeConnection>()
 	private mappings: Mappings = {}
 	private timelines: { [timelineId: string]: TSRTimeline } = {}
 	private settings: { [bridgeId: string]: Bridge['settings'] } = {}
@@ -81,12 +81,11 @@ export class BridgeHandler {
 				}
 			}
 
-			this.connectedBridges.push(bridge)
+			this.connectedBridges.add(bridge)
 
 			connection.on('close', () => {
 				// The connection is gone for good, remove it so that it can be garbage collected:
-				const index = this.connectedBridges.indexOf(bridge)
-				if (index >= 0) this.connectedBridges.splice(index, 1)
+				this.connectedBridges.delete(bridge)
 			})
 		})
 
@@ -105,10 +104,13 @@ export class BridgeHandler {
 	}
 	getBridgeConnection(bridgeId: string): AnyBridgeConnection | undefined {
 		// Prefer a live connection, there might be an old one lingering for the same bridge:
-		return (
-			this.connectedBridges.find((b) => b.bridgeId === bridgeId && b.isConnected()) ??
-			this.connectedBridges.find((b) => b.bridgeId === bridgeId)
-		)
+		let fallback: AnyBridgeConnection | undefined = undefined
+		for (const bridge of this.connectedBridges) {
+			if (bridge.bridgeId !== bridgeId) continue
+			if (bridge.isConnected()) return bridge
+			if (!fallback) fallback = bridge
+		}
+		return fallback
 	}
 	async onClose(): Promise<void> {
 		if (this.internalBridge) {
@@ -128,17 +130,12 @@ export class BridgeHandler {
 					this.storage,
 					this.getBridgeConnectionCallbacks()
 				)
-				this.connectedBridges.push(this.internalBridge)
+				this.connectedBridges.add(this.internalBridge)
 			}
 		} else {
 			if (this.internalBridge) {
 				this.session.updateBridgeStatus(INTERNAL_BRIDGE_ID, null)
-				const bridgeIndex = this.connectedBridges.findIndex(
-					(connectedBridge) => connectedBridge === this.internalBridge
-				)
-				if (bridgeIndex >= 0) {
-					this.connectedBridges.splice(bridgeIndex, 1)
-				}
+				this.connectedBridges.delete(this.internalBridge)
 				const internalBridge = this.internalBridge
 				this.internalBridge = null
 				internalBridge.destroy().catch(this.log.error)
